@@ -799,10 +799,12 @@ async def react_to_link(m: Message):
 
 @router.message(F.text & ~F.text.startswith("/"))
 async def on_link(m: Message, bot: Bot):
-    await touch_user(m.from_user)
     if not YOUTUBE_RE.search(m.text):
-        await m.reply("لطفاً لینک معتبر ویدیوی یوتیوب (YouTube) بفرستید.")
+        if m.chat.type == "private":
+            await touch_user(m.from_user)
+            await m.reply("لطفاً لینک معتبر ویدیوی یوتیوب (YouTube) بفرستید.")
         return
+    await touch_user(m.from_user)
     await react_to_link(m)
     if not await gate(bot, m.from_user.id, m):
         return
