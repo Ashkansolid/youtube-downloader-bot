@@ -426,6 +426,18 @@ async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dic
     audios = d.get("audios") if isinstance(d.get("audios"), list) else []
     medias = d.get("medias") if isinstance(d.get("medias"), list) else []
 
+    def _parse_size(val) -> int | None:
+        if val is None:
+            return None
+        if isinstance(val, (int, float)):
+            return int(val)
+        m = re.search(r"([\d.]+)\s*(B|KB|MB|GB)", str(val), re.I)
+        if not m:
+            return None
+        num, unit = float(m.group(1)), m.group(2).upper()
+        mult = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3}[unit]
+        return int(num * mult)
+
     if mode == "a":
         aud_pick = next((x for x in audios if isinstance(x, dict) and x.get("url")), None)
         if aud_pick:
@@ -436,7 +448,7 @@ async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dic
                 "artist": None,
                 "cover": cover,
                 "duration": None,
-                "file_size": int(aud_pick["size"]) if aud_pick.get("size") else None,
+                "file_size": _parse_size(aud_pick.get("size")),
             }
         dl_url = (rec or {}).get("url") or next((x.get("url") for x in (videos + medias) if isinstance(x, dict) and x.get("url")), None)
         if not dl_url:
@@ -454,9 +466,13 @@ async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dic
 
     pick = rec if (rec and rec.get("url")) else None
     if not pick:
-        pick = next((x for x in videos if isinstance(x, dict) and x.get("url") and x.get("kind") == "video+audio"), None)
+        va = [x for x in videos if isinstance(x, dict) and x.get("url") and x.get("kind") == "video+audio"]
+        under = [x for x in va if (_parse_size(x.get("size")) or 0) <= MAX_BYTES]
+        pick = (under or va or [None])[0]
     if not pick:
-        pick = next((x for x in (videos + medias) if isinstance(x, dict) and x.get("url")), None)
+        cand = [x for x in (videos + medias) if isinstance(x, dict) and x.get("url")]
+        under = [x for x in cand if (_parse_size(x.get("size")) or 0) <= MAX_BYTES]
+        pick = (under or cand or [None])[0]
     if not pick:
         raise RuntimeError("No downloadable URL in NestApi response")
     return {
@@ -467,7 +483,7 @@ async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dic
         "artist": None,
         "cover": cover,
         "duration": None,
-        "file_size": int(pick["size"]) if pick.get("size") else None,
+        "file_size": _parse_size(pick.get("size")),
     }
 
 def probe_video(path: Path) -> tuple[int | None, int | None, int | None]:
