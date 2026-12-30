@@ -408,45 +408,44 @@ def gfw_pick_media(items: list[dict], target_h: int) -> dict | None:
 
 
 async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dict | None:
-    """Fetch YouTube metadata & direct URL via your-api-domain using Keep-Alive."""
-    if not GFW_YT_KEY:
-        return None
-    res = await gfw_get_json("/youtube", {"url": url, "api_key": GFW_YT_KEY})
-    d = res.get("data") or {}
-    dls = d.get("downloads") or {}
+    """Fetch YouTube video/audio via NestApi (proxied open.nestapi.ir links)."""
+    from nestapi import NestApi
+
+    def _call():
+        with NestApi(timeout=45.0) as api:
+            return api.call("youtube-downloader", {"url": url}).data
+
+    d = await asyncio.get_running_loop().run_in_executor(None, _call)
+    if not isinstance(d, dict):
+        raise RuntimeError(f"NestApi invalid response: {d}")
+
     title = (d.get("title") or "YouTube").strip()
-    artist = (d.get("channel") or "").strip() or None
-    duration = int(d["duration"]) if d.get("duration") else None
+    cover = d.get("thumbnail") or None
+    rec = d.get("recommended") if isinstance(d.get("recommended"), dict) else None
+    dl_url = rec.get("url") if rec else None
+    if not dl_url:
+        raise RuntimeError("No downloadable URL in NestApi response")
+
     if mode == "a":
-        audios = dls.get("audio") or []
-        pick = gfw_pick_media(audios, 320 if quality == "320" else 128)
-        if not pick:
-            raise RuntimeError("No audio URL in GFw YouTube response")
         return {
             "kind": "audio",
-            "url": pick["url"],
+            "url": dl_url,
             "title": title,
-            "artist": artist,
-            "cover": d.get("thumbnail") or None,
-            "duration": duration,
-            "file_size": int(pick["size"]) if pick.get("size") else None,
+            "artist": None,
+            "cover": cover,
+            "duration": None,
+            "file_size": None,
+            "need_ffmpeg_mp3": True,
         }
-    videos = dls.get("video") or []
-    h = int(quality) if quality in ("1080", "720", "480", "360") else 720
-    pick = gfw_pick_media(videos, h)
-    if not pick:
-        raise RuntimeError("No video URL in GFw YouTube response")
-    audios = dls.get("audio") or []
-    apick = gfw_pick_media(audios, 320)
     return {
         "kind": "video",
-        "url": pick["url"],
-        "audio_url": apick["url"] if apick else None,
+        "url": dl_url,
+        "audio_url": None,
         "title": title,
-        "artist": artist,
-        "cover": None,
-        "duration": duration,
-        "file_size": int(pick["size"]) if pick.get("size") else None,
+        "artist": None,
+        "cover": cover,
+        "duration": None,
+        "file_size": None,
     }
 
 def probe_video(path: Path) -> tuple[int | None, int | None, int | None]:
@@ -604,7 +603,7 @@ async def process(bot: Bot, status: Message, chat_id: int, url: str, mode: str, 
                     )
                     return
                 await status.edit_text(f"{E_UL} در حال ارسال...")
-                safe_name = re.sub(r'[\\/:*?"<>|]+', "_", meta["title"])[:48] or "media"
+                safe_name = re.sub(r'[\x00-\x1f\\/:*?"<>|\r\n]+', "_", meta["title"]).strip(" ._")[:48] or "media"
                 if not meta.get("need_ffmpeg_mp3") and not meta.get("audio_url"):
                     try:
                         if meta["kind"] == "audio":

@@ -6,3 +6,4 @@ psutil>=5.9
 jdatetime>=5.0
 python-dotenv>=1.0
 tzdata
+nestapi-py
