@@ -1,0 +1,11 @@
+.env
+data/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+cookies.txt
+cookies/
+proxies.txt
+*.log

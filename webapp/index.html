@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>پنل مدیریت</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-bg-color,#fff);--tx:var(--tg-theme-text-color,#14161a);
+  --hint:var(--tg-theme-hint-color,#8a8f98);--btn:var(--tg-theme-button-color,#2481cc);
+  --btx:var(--tg-theme-button-text-color,#fff);--sec:var(--tg-theme-secondary-bg-color,#f2f3f6);
+  --ok:#2fa56b;--warn:#e8a317;--bad:#e5484d;--r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--sec);color:var(--tx);font:15px/1.7 Vazirmatn,Tahoma,system-ui,sans-serif;
+  padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 18px;display:flex;align-items:center;
+  justify-content:space-between;border-bottom:1px solid color-mix(in srgb,var(--hint) 18%,transparent)}
+header h1{margin:0;font-size:17px}
+.live{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}
+main{padding:14px;max-width:560px;margin:auto}
+.view{display:none}.view.on{display:block}
+.card{background:var(--bg);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.card h2{margin:0 0 12px;font-size:15px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+small,.hint{color:var(--hint);font-size:12.5px}
+.bar{height:10px;border-radius:99px;background:var(--sec);overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--ok);transition:width .5s}
+.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{background:var(--bg);border-radius:var(--r);padding:14px}
+.tile b{display:block;font-size:20px;margin-top:2px}
+label{display:block;font-size:13px;color:var(--hint);margin:12px 0 6px}
+input,textarea,select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--hint) 30%,transparent);
+  background:var(--sec);color:var(--tx);font:inherit;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--btn)}
+textarea{min-height:92px;resize:vertical}
+.cols{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;cursor:pointer}
+.primary{width:100%;background:var(--btn);color:var(--btx);margin-top:16px;font-weight:600}
+.primary:disabled{opacity:.55}
+.ghost{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);padding:7px 12px;font-size:13px}
+.item{display:flex;gap:12px;align-items:flex-start}
+.item img{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--sec);flex:none}
+.item .meta{flex:1;min-width:0}
+.cap{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;margin-inline-start:6px}
+.b-active{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.b-pending{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.b-expired{background:color-mix(in srgb,var(--hint) 18%,transparent);color:var(--hint)}
+.empty{text-align:center;color:var(--hint);padding:22px 0}
+.fileBox{display:flex;align-items:center;gap:12px}
+.fileBox img{width:64px;height:64px;border-radius:12px;object-fit:cover;display:none}
+nav{position:fixed;bottom:0;inset-inline:0;background:var(--bg);display:flex;
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid color-mix(in srgb,var(--hint) 18%,transparent)}
+nav button{flex:1;background:none;color:var(--hint);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:6px}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:var(--btn);font-weight:600}
+#toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,20px);background:#222;color:#fff;padding:10px 18px;
+  border-radius:99px;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90%;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}#toast.err{background:var(--bad)}
+#denied{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;align-items:center;justify-content:center;
+  flex-direction:column;text-align:center;padding:30px}
+#denied.show{display:flex}
+</style>
+</head>
+<body>
+<header><h1>⚙️ پنل مدیریت</h1><span class="live" title="آنلاین"></span></header>
+
+<main>
+  <section id="v-dash" class="view on"><div id="dash"><div class="empty">در حال بارگذاری…</div></div></section>
+
+  <section id="v-ch" class="view">
+    <div class="card">
+      <h2>افزودن کانال جوین اجباری</h2>
+      <small>ربات باید در کانال ادمین باشد. کاربران قبل از استفاده باید در همه‌ی کانال‌های زیر عضو شوند.</small>
+      <label>آیدی یا لینک کانال</label>
+      <input id="chId" placeholder="@mychannel" dir="ltr" autocapitalize="off">
+      <label>عنوان دکمه (اختیاری)</label>
+      <input id="chTitle" placeholder="مثلاً: اسپانسر ۱ (خالی = نام کانال)">
+      <label>لینک دعوت (فقط برای کانال خصوصی)</label>
+      <input id="chLink" placeholder="https://t.me/+xxxxxxxx" dir="ltr" autocapitalize="off">
+      <button class="primary" id="chAdd">افزودن کانال</button>
+    </div>
+    <div id="chList"></div>
+  </section>
+
+  <section id="v-ads" class="view">
+    <div class="card">
+      <h2>ثبت تبلیغ جدید</h2>
+      <small>تبلیغ در بازه‌ی فعال، بعد از هر دانلود موفق برای کاربر ارسال می‌شود.</small>
+
+      <label>عکس تبلیغ (JPG / PNG)</label>
+      <div class="fileBox"><img id="prev" alt=""><input type="file" id="adPhoto" accept="image/jpeg,image/png"></div>
+
+      <label>کپشن <span id="cnt" class="hint">۰/۱۰۰۰</span></label>
+      <textarea id="adCap" maxlength="1000" placeholder="متن تبلیغ…"></textarea>
+
+      <label>تاریخ شروع (شمسی)</label>
+      <div class="cols"><select id="adY"></select><select id="adM"></select><select id="adD"></select></div>
+
+      <div class="cols2">
+        <div><label>ساعت شروع</label><input type="time" id="adT" dir="ltr"></div>
+        <div><label>مدت فعال‌بودن (ساعت)</label><input type="number" id="adH" min="1" value="24" dir="ltr"></div>
+      </div>
+      <small>ساعت پایان به‌صورت خودکار محاسبه و در لیست نمایش داده می‌شود.</small>
+      <button class="primary" id="adAdd">ثبت تبلیغ</button>
+    </div>
+    <div id="adList"></div>
+  </section>
+</main>
+
+<nav>
+  <button data-v="dash" class="on"><span>📊</span>داشبورد</button>
+  <button data-v="ch"><span>📢</span>جوین اجباری</button>
+  <button data-v="ads"><span>🖼️</span>تبلیغات</button>
+</nav>
+
+<div id="toast"></div>
+<div id="denied"><div style="font-size:54px">🔒</div><h2>دسترسی غیرمجاز</h2><p class="hint">این پنل فقط برای مالک ربات است.</p></div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const $ = s => document.querySelector(s);
+const fa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]).replace('.', '٫');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg, err){const t=$('#toast');t.textContent=msg;t.className='show'+(err?' err':'');
+  clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='',2600)}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {...opts, headers: {...(opts.headers||{}), 'X-Init-Data': tg?.initData || ''}});
+  if (r.status === 403) { $('#denied').classList.add('show'); throw new Error('forbidden'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'خطا در ارتباط با سرور');
+  return j;
+}
+
+/* ───────── tabs ───────── */
+let timer = null;
+function show(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on', e.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
+  clearInterval(timer);
+  if (v==='dash'){ loadDash(); timer=setInterval(loadDash,5000); }
+  if (v==='ch') loadCh();
+  if (v==='ads') loadAds();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+/* ───────── dashboard ───────── */
+const gb = b => (b/1073741824).toFixed(2);
+const mb = b => Math.round(b/1048576);
+const lvl = p => p>85?'bad':p>65?'warn':'';
+const bar = p => `<div class="bar"><i class="${lvl(p)}" style="width:${Math.min(p,100)}%"></i></div>`;
+function upt(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  return d?`${fa(d)} روز و ${fa(h)} ساعت`:h?`${fa(h)} ساعت و ${fa(m)} دقیقه`:`${fa(m)} دقیقه`}
+
+async function loadDash(){
+  try{
+    const d = await api('/api/overview');
+    $('#dash').innerHTML = `
+      <div class="card">
+        <div class="row"><b>مصرف RAM سرور</b><b>${fa(d.ram.percent)}٪</b></div>
+        ${bar(d.ram.percent)}
+        <small>${fa(gb(d.ram.used))} از ${fa(gb(d.ram.total))} گیگابایت</small>
+      </div>
+      <div class="grid">
+        <div class="tile"><small>RAM مصرفی ربات</small><b>${fa(mb(d.proc_rss))} MB</b></div>
+        <div class="tile"><small>پردازنده (CPU)</small><b>${fa(d.cpu)}٪</b></div>
+        <div class="tile"><small>تعداد کاربران</small><b>${fa(d.users)}</b></div>
+        <div class="tile"><small>تعداد دانلودها</small><b>${fa(d.downloads)}</b></div>
+      </div>
+      <div class="card">
+        <div class="row"><b>فضای دیسک</b><b>${fa(d.disk.percent)}٪</b></div>
+        ${bar(d.disk.percent)}
+        <small>${fa(gb(d.disk.used))} از ${fa(gb(d.disk.total))} گیگابایت</small>
+      </div>
+      <div class="card row"><span>⏱ آپتایم ربات</span><b>${upt(d.uptime)}</b></div>`;
+  }catch(e){ if(e.message!=='forbidden') $('#dash').innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+}
+
+/* ───────── channels ───────── */
+async function loadCh(){
+  const list = await api('/api/channels');
+  $('#chList').innerHTML = list.length ? list.map(c=>`
+    <div class="card row">
+      <div style="min-width:0"><b>${esc(c.title)}</b><br><small dir="ltr">${esc(c.link)}</small></div>
+      <button class="ghost" data-del="${c.chat_id}">حذف</button>
+    </div>`).join('') : '<div class="empty">هنوز کانالی تنظیم نشده؛ جوین اجباری غیرفعال است.</div>';
+  $('#chList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirmDel('این کانال حذف شود؟', async()=>{
+    await api('/api/channels/'+b.dataset.del,{method:'DELETE'}); toast('حذف شد'); loadCh();
+  }));
+}
+$('#chAdd').onclick = async () => {
+  const btn=$('#chAdd'); btn.disabled=true;
+  try{
+    await api('/api/channels',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chat:$('#chId').value,title:$('#chTitle').value,link:$('#chLink').value})});
+    $('#chId').value=$('#chTitle').value=$('#chLink').value=''; toast('کانال اضافه شد ✅'); loadCh();
+  }catch(e){ toast(e.message,true); }
+  btn.disabled=false;
+};
+
+/* ───────── ads ───────── */
+const ST = {active:'فعال',pending:'در انتظار',expired:'پایان‌یافته'};
+async function loadAds(){
+  const list = await api('/api/ads');
+  $('#adList').innerHTML = list.length ? list.map(a=>`
+    <div class="card"><div class="item">
+      <img data-photo="${a.id}" alt="">
+      <div class="meta">
+        <div><b>تبلیغ ${fa(a.id)}</b><span class="badge b-${a.status}">${ST[a.status]}</span></div>
+        <div class="cap">${esc(a.caption)}</div>
+        <small>شروع: ${fa(a.start)}<br>پایان: ${fa(a.end)} · ${fa(a.hours)} ساعت</small>
+      </div>
+      <button class="ghost" data-del="${a.id}">حذف</button>
+    </div></div>`).join('') : '<div class="empty">تبلیغی ثبت نشده است.</div>';
+  $('#adList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirmDel('این تبلیغ حذف شود؟', async()=>{
+    await api('/api/ads/'+b.dataset.del,{method:'DELETE'}); toast('حذف شد'); loadAds();
+  }));
+  $('#adList').querySelectorAll('img[data-photo]').forEach(async img=>{
+    try{const r=await fetch('/api/ads/'+img.dataset.photo+'/photo',{headers:{'X-Init-Data':tg?.initData||''}});
+      img.src=URL.createObjectURL(await r.blob());}catch{}
+  });
+}
+
+async function initForm(){
+  const n = await api('/api/now');
+  $('#adY').innerHTML = [0,1,2].map(i=>`<option value="${n.y+i}">${fa(n.y+i)}</option>`).join('');
+  $('#adM').innerHTML = n.months.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+  $('#adD').innerHTML = Array.from({length:31},(_,i)=>`<option value="${i+1}">${fa(i+1)}</option>`).join('');
+  $('#adM').value=n.m; $('#adD').value=n.d; $('#adT').value=n.time;
+}
+$('#adPhoto').onchange = e => {
+  const f=e.target.files[0], p=$('#prev');
+  if(f){p.src=URL.createObjectURL(f);p.style.display='block'} else p.style.display='none';
+};
+$('#adCap').oninput = e => $('#cnt').textContent = fa(e.target.value.length)+'/'+fa(1000);
+
+$('#adAdd').onclick = async () => {
+  const f=$('#adPhoto').files[0];
+  if(!f) return toast('عکس را انتخاب کنید',true);
+  if(!$('#adCap').value.trim()) return toast('کپشن را وارد کنید',true);
+  const fd=new FormData();
+  fd.append('photo',f); fd.append('caption',$('#adCap').value);
+  fd.append('y',$('#adY').value); fd.append('m',$('#adM').value); fd.append('d',$('#adD').value);
+  fd.append('time',$('#adT').value); fd.append('hours',$('#adH').value);
+  const btn=$('#adAdd'); btn.disabled=true;
+  try{
+    await api('/api/ads',{method:'POST',body:fd});
+    toast('تبلیغ ثبت شد ✅');
+    $('#adPhoto').value=''; $('#prev').style.display='none'; $('#adCap').value=''; $('#cnt').textContent='۰/۱۰۰۰';
+    loadAds();
+  }catch(e){ toast(e.message,true); }
+  btn.disabled=false;
+};
+
+function confirmDel(msg, fn){
+  const run=()=>fn().catch(e=>toast(e.message,true));
+  if (tg?.showConfirm) tg.showConfirm(msg, ok=>ok&&run()); else if (confirm(msg)) run();
+}
+
+/* ───────── boot ───────── */
+if (!tg || !tg.initData) { $('#denied').classList.add('show'); }
+else { initForm().catch(()=>{}); show('dash'); }
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+[Unit]
+Description=YouTube Downloader Bot & Mini App
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/youtube-dl
+ExecStart=/root/youtube-dl/venv/bin/python -u /root/youtube-dl/bot.py
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
