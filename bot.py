@@ -407,7 +407,7 @@ def gfw_pick_media(items: list[dict], target_h: int) -> dict | None:
     return max(pool, key=parse_h)
 
 
-async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dict | None:
+async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "480") -> dict | None:
     """Fetch YouTube video/audio via NestApi (proxied open.nestapi.ir links)."""
     from nestapi import NestApi
 
@@ -846,7 +846,7 @@ async def on_link(m: Message, bot: Bot):
     if not await gate(bot, m.from_user.id, m):
         return
     kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="🎬 دانلود ویدیو", callback_data="dl:v:720", style="primary"),
+        InlineKeyboardButton(text="🎬 دانلود ویدیو", callback_data="dl:v:480", style="primary"),
         InlineKeyboardButton(text="🎵 دانلود MP3", callback_data="dl:a:128", style="success"),
     ]])
     await m.reply(f"{E_SPARK} چه فرمتی می‌خواهید؟", reply_markup=kb)
