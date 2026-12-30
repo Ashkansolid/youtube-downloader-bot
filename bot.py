@@ -732,7 +732,7 @@ async def process(bot: Bot, status: Message, chat_id: int, url: str, mode: str, 
         try:
             await status.edit_text(
                 f"{E_WARN} <b>دانلود ناموفق بود!</b>\n"
-                "لینک خصوصی/نامعتبر است یا کیفیت دیگری را امتحان کنید."
+                "لینک خصوصی/نامعتبر است."
             )
         except Exception:
             pass
