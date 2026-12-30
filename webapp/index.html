@@ -94,11 +94,12 @@
     padding:6px 4px max(6px,env(safe-area-inset-bottom));
   }
   nav button{
-    background:none;border:0;color:var(--muted);padding:6px 2px;font:inherit;font-size:10.5px;
-    cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:10px;
+    background:none;border:0;color:var(--muted);padding:7px 2px;font:inherit;font-size:10.5px;
+    cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:10px;
+    transition:color .15s,background .15s;
   }
-  nav button.on{color:#38bdf8;font-weight:700;background:rgba(56,189,248,.08)}
-  nav button span{font-size:17px;line-height:1}
+  nav button.on{color:#38bdf8;font-weight:700;background:rgba(56,189,248,.1)}
+  nav button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 
   #toast{
     position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;
@@ -190,12 +191,30 @@
 </main>
 
 <nav>
-  <button data-v="dash" class="on"><span>📊</span>داشبورد</button>
-  <button data-v="ch"><span>📢</span>جوین</button>
-  <button data-v="ads"><span>🖼️</span>تبلیغات</button>
-  <button data-v="bc"><span>📣</span>همگانی</button>
-  <button data-v="users"><span>👥</span>کاربران</button>
-  <button data-v="admins"><span>🛡️</span>ادمین‌ها</button>
+  <button data-v="dash" class="on">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+    داشبورد
+  </button>
+  <button data-v="ch">
+    <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    جوین
+  </button>
+  <button data-v="ads">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+    تبلیغات
+  </button>
+  <button data-v="bc">
+    <svg viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+    همگانی
+  </button>
+  <button data-v="users">
+    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    کاربران
+  </button>
+  <button data-v="admins">
+    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+    ادمین‌ها
+  </button>
 </nav>
 
 <div id="toast"></div>
