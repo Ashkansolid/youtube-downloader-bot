@@ -422,11 +422,25 @@ async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dic
     title = (d.get("title") or "YouTube").strip()
     cover = d.get("thumbnail") or None
     rec = d.get("recommended") if isinstance(d.get("recommended"), dict) else None
-    dl_url = rec.get("url") if rec else None
-    if not dl_url:
-        raise RuntimeError("No downloadable URL in NestApi response")
+    videos = d.get("videos") if isinstance(d.get("videos"), list) else []
+    audios = d.get("audios") if isinstance(d.get("audios"), list) else []
+    medias = d.get("medias") if isinstance(d.get("medias"), list) else []
 
     if mode == "a":
+        aud_pick = next((x for x in audios if isinstance(x, dict) and x.get("url")), None)
+        if aud_pick:
+            return {
+                "kind": "audio",
+                "url": aud_pick["url"],
+                "title": title,
+                "artist": None,
+                "cover": cover,
+                "duration": None,
+                "file_size": int(aud_pick["size"]) if aud_pick.get("size") else None,
+            }
+        dl_url = (rec or {}).get("url") or next((x.get("url") for x in (videos + medias) if isinstance(x, dict) and x.get("url")), None)
+        if not dl_url:
+            raise RuntimeError("No downloadable URL in NestApi response")
         return {
             "kind": "audio",
             "url": dl_url,
@@ -437,15 +451,23 @@ async def gfw_fetch_meta(url: str, mode: str = "v", quality: str = "720") -> dic
             "file_size": None,
             "need_ffmpeg_mp3": True,
         }
+
+    pick = rec if (rec and rec.get("url")) else None
+    if not pick:
+        pick = next((x for x in videos if isinstance(x, dict) and x.get("url") and x.get("kind") == "video+audio"), None)
+    if not pick:
+        pick = next((x for x in (videos + medias) if isinstance(x, dict) and x.get("url")), None)
+    if not pick:
+        raise RuntimeError("No downloadable URL in NestApi response")
     return {
         "kind": "video",
-        "url": dl_url,
+        "url": pick["url"],
         "audio_url": None,
         "title": title,
         "artist": None,
         "cover": cover,
         "duration": None,
-        "file_size": None,
+        "file_size": int(pick["size"]) if pick.get("size") else None,
     }
 
 def probe_video(path: Path) -> tuple[int | None, int | None, int | None]:
