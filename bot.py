@@ -930,6 +930,21 @@ async def api_overview(request):
     })
 
 
+async def api_users(request):
+    total = (await db_all("SELECT COUNT(*) c FROM users"))[0]["c"]
+    rows = await db_all("SELECT id, name, username, joined_at FROM users ORDER BY joined_at DESC LIMIT 100")
+    items = [
+        {
+            "id": r["id"],
+            "name": r["name"] or "",
+            "username": r["username"] or "",
+            "joined": to_jalali_str(r["joined_at"]),
+        }
+        for r in rows
+    ]
+    return web.json_response({"total": total, "items": items})
+
+
 async def api_ch_list(request):
     return web.json_response(await db_all("SELECT * FROM channels"))
 
@@ -1048,6 +1063,7 @@ def build_app(bot) -> web.Application:
     r.add_get("/", index)
     r.add_get("/api/now", api_now)
     r.add_get("/api/overview", api_overview)
+    r.add_get("/api/users", api_users)
     r.add_get("/api/channels", api_ch_list)
     r.add_post("/api/channels", api_ch_add)
     r.add_delete("/api/channels/{cid}", api_ch_del)

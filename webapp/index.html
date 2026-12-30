@@ -110,12 +110,18 @@ nav button.on{color:var(--btn);font-weight:600}
     </div>
     <div id="adList"></div>
   </section>
+
+  <section id="v-users" class="view">
+    <div id="usersSummary"></div>
+    <div id="usersList"></div>
+  </section>
 </main>
 
 <nav>
   <button data-v="dash" class="on"><span>📊</span>داشبورد</button>
   <button data-v="ch"><span>📢</span>جوین اجباری</button>
   <button data-v="ads"><span>🖼️</span>تبلیغات</button>
+  <button data-v="users"><span>👥</span>کاربران</button>
 </nav>
 
 <div id="toast"></div>
@@ -148,6 +154,7 @@ function show(v){
   if (v==='dash'){ loadDash(); timer=setInterval(loadDash,5000); }
   if (v==='ch') loadCh();
   if (v==='ads') loadAds();
+  if (v==='users') loadUsers();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 
@@ -204,6 +211,19 @@ $('#chAdd').onclick = async () => {
   }catch(e){ toast(e.message,true); }
   btn.disabled=false;
 };
+
+async function loadUsers(){
+  const d = await api('/api/users');
+  $('#usersSummary').innerHTML = `<div class="card row"><span>👥 کل کاربران استارت‌زده</span><b>${fa(d.total)} نفر</b></div>`;
+  $('#usersList').innerHTML = d.items.length ? d.items.map(u=>`
+    <div class="card row">
+      <div style="min-width:0">
+        <b>${esc(u.name || 'کاربر')}</b>
+        <small dir="ltr">${u.username ? '@'+esc(u.username)+' · ' : ''}${u.id}</small>
+      </div>
+      <small>${fa(u.joined)}</small>
+    </div>`).join('') : '<div class="empty">هنوز کاربری ربات را استارت نزده است.</div>';
+}
 
 /* ───────── ads ───────── */
 const ST = {active:'فعال',pending:'در انتظار',expired:'پایان‌یافته'};
