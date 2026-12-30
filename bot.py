@@ -32,11 +32,12 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton,
-                           InlineKeyboardMarkup, MenuButtonWebApp, Message,
-                           ReactionTypeCustomEmoji, ReactionTypeEmoji,
-                           URLInputFile, WebAppInfo)
+                           InlineKeyboardMarkup, MenuButtonDefault,
+                           MenuButtonWebApp, Message, ReactionTypeCustomEmoji,
+                           ReactionTypeEmoji, URLInputFile, WebAppInfo)
 from aiohttp import web
 from dotenv import load_dotenv
 
@@ -143,6 +144,10 @@ CREATE TABLE IF NOT EXISTS ig_links(
     short_id TEXT PRIMARY KEY,
     url TEXT NOT NULL,
     created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admins(
+    user_id INTEGER PRIMARY KEY,
+    added_at INTEGER NOT NULL
 );
 """
 
@@ -262,6 +267,13 @@ async def get_stat(key):
     return r[0]["value"] if r else 0
 
 
+async def is_admin(user_id: int) -> bool:
+    if user_id == OWNER_ID:
+        return True
+    rows = await db_all("SELECT 1 FROM admins WHERE user_id=?", (user_id,))
+    return bool(rows)
+
+
 async def touch_user(u):
     await db_exec(
         "INSERT OR IGNORE INTO users(id,name,username,joined_at) VALUES(?,?,?,?)",
@@ -282,7 +294,7 @@ def jalali_to_ts(y, m, d, hh, mm) -> int:
 
 # ───────────────────────── forced join ─────────────────────────
 async def not_joined(bot: Bot, user_id: int):
-    if user_id == OWNER_ID:
+    if await is_admin(user_id):
         return []
     missing = []
     for ch in await db_all("SELECT * FROM channels"):
@@ -732,12 +744,12 @@ async def process(bot: Bot, status: Message, chat_id: int, url: str, mode: str, 
 router = Router()
 
 
-async def set_owner_menu(bot: Bot):
+async def set_owner_menu(bot: Bot, chat_id: int = OWNER_ID):
     if not WEBAPP_URL:
         return
     try:
         await bot.set_chat_menu_button(
-            chat_id=OWNER_ID,
+            chat_id=chat_id,
             menu_button=MenuButtonWebApp(text="⚙️ پنل", web_app=WebAppInfo(url=WEBAPP_URL)),
         )
     except Exception as e:
@@ -747,8 +759,8 @@ async def set_owner_menu(bot: Bot):
 @router.message(CommandStart())
 async def on_start(m: Message, bot: Bot):
     await touch_user(m.from_user)
-    if m.from_user.id == OWNER_ID:
-        await set_owner_menu(bot)
+    if await is_admin(m.from_user.id):
+        await set_owner_menu(bot, m.from_user.id)
     if not await gate(bot, m.from_user.id, m):
         return
     await m.answer(WELCOME, reply_markup=welcome_kb())
@@ -895,8 +907,9 @@ def verify_init_data(init_data: str):
 async def auth_mw(request: web.Request, handler):
     if request.path.startswith("/api/"):
         user = verify_init_data(request.headers.get("X-Init-Data", ""))
-        if not user or user.get("id") != OWNER_ID:
+        if not user or not await is_admin(user.get("id")):
             return web.json_response({"error": "forbidden"}, status=403)
+        request["uid"] = user["id"]
     return await handler(request)
 
 
@@ -1055,8 +1068,147 @@ async def api_ads_photo(request):
     return web.FileResponse(rows[0]["photo"])
 
 
+async def api_admins_list(request):
+    rows = await db_all("SELECT user_id, added_at FROM admins ORDER BY added_at DESC")
+    items = [{"user_id": OWNER_ID, "is_owner": True, "added": "مالک اصلی"}]
+    for r in rows:
+        if r["user_id"] != OWNER_ID:
+            items.append({"user_id": r["user_id"], "is_owner": False, "added": to_jalali_str(r["added_at"])})
+    return web.json_response(items)
+
+
+async def api_admins_add(request):
+    bot: Bot = request.app["bot"]
+    b = await request.json()
+    raw = str(b.get("user_id") or "").strip()
+    if not re.fullmatch(r"\d+", raw):
+        return jerr("آیدی عددی معتبر وارد کنید.")
+    uid = int(raw)
+    if uid == OWNER_ID:
+        return jerr("مالک اصلی از قبل ادمین است.")
+    await db_exec("INSERT OR REPLACE INTO admins(user_id, added_at) VALUES(?,?)", (uid, int(time.time())))
+    await set_owner_menu(bot, uid)
+    try:
+        await bot.send_message(
+            uid,
+            "🛡️ <b>شما به عنوان ادمین ربات اضافه شدید!</b>\n"
+            "اکنون می‌توانید از دکمه‌ی «⚙️ پنل» در منوی ربات به پنل مدیریت دسترسی داشته باشید.",
+        )
+    except Exception as e:
+        log.warning("notify new admin failed: %s", e)
+    return web.json_response({"ok": True})
+
+
+async def api_admins_del(request):
+    bot: Bot = request.app["bot"]
+    uid = int(request.match_info["uid"])
+    if uid == OWNER_ID:
+        return jerr("امکان حذف مالک اصلی وجود ندارد.")
+    await db_exec("DELETE FROM admins WHERE user_id=?", (uid,))
+    try:
+        await bot.set_chat_menu_button(chat_id=uid, menu_button=MenuButtonDefault())
+    except Exception:
+        pass
+    return web.json_response({"ok": True})
+
+
+async def run_broadcast(bot: Bot, admin_id: int, text: str, media_path: Path | None, media_kind: str | None):
+    rows = await db_all("SELECT id FROM users")
+    total = len(rows)
+    sent = 0
+    blocked = 0
+    failed = 0
+    try:
+        for r in rows:
+            uid = r["id"]
+            try:
+                if media_path and media_kind == "photo":
+                    await bot.send_photo(uid, FSInputFile(media_path), caption=text or None, parse_mode=None)
+                elif media_path and media_kind == "video":
+                    await bot.send_video(uid, FSInputFile(media_path), caption=text or None, parse_mode=None, supports_streaming=True)
+                else:
+                    await bot.send_message(uid, text, parse_mode=None)
+                sent += 1
+            except TelegramRetryAfter as e:
+                await asyncio.sleep(e.retry_after + 0.5)
+                try:
+                    if media_path and media_kind == "photo":
+                        await bot.send_photo(uid, FSInputFile(media_path), caption=text or None, parse_mode=None)
+                    elif media_path and media_kind == "video":
+                        await bot.send_video(uid, FSInputFile(media_path), caption=text or None, parse_mode=None, supports_streaming=True)
+                    else:
+                        await bot.send_message(uid, text, parse_mode=None)
+                    sent += 1
+                except Exception:
+                    failed += 1
+            except TelegramForbiddenError:
+                blocked += 1
+            except Exception as e:
+                log.debug("broadcast send err (%s): %s", uid, e)
+                failed += 1
+            await asyncio.sleep(0.04)
+    finally:
+        if media_path:
+            shutil.rmtree(media_path.parent, ignore_errors=True)
+
+    report = (
+        "📣 <b>گزارش پایان پیام همگانی</b>\n\n"
+        f"👥 کل کاربران: <b>{total}</b>\n"
+        f"✅ ارسال موفق: <b>{sent}</b>\n"
+        f"🚫 بلاک کرده: <b>{blocked}</b>\n"
+        f"⚠️ ناموفق دیگر: <b>{failed}</b>"
+    )
+    try:
+        await bot.send_message(admin_id, report)
+    except Exception:
+        pass
+
+
+async def api_broadcast(request):
+    bot: Bot = request.app["bot"]
+    reader = await request.multipart()
+    caption = ""
+    media_path = None
+    media_kind = None
+    tmp_dir = None
+
+    while True:
+        part = await reader.next()
+        if part is None:
+            break
+        if part.name == "caption":
+            caption = (await part.text()).strip()
+        elif part.name == "media" and part.filename:
+            ctype = (part.headers.get("Content-Type") or "").lower()
+            ext = Path(part.filename).suffix.lower()
+            if ctype.startswith("video/") or ext in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
+                media_kind = "video"
+                ext = ext or ".mp4"
+            else:
+                media_kind = "photo"
+                ext = ext or ".jpg"
+            tmp_dir = Path(tempfile.mkdtemp(prefix="bc_"))
+            media_path = tmp_dir / f"media{ext}"
+            with open(media_path, "wb") as f:
+                while True:
+                    chunk = await part.read_chunk(256 * 1024)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+
+    if not caption and not media_path:
+        return jerr("متن یا فایل (عکس/ویدیو) را وارد کنید.")
+    if media_path and len(caption) > 1024:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return jerr("کپشن مدیا در تلگرام حداکثر ۱۰۲۴ کاراکتر می‌تواند باشد.")
+
+    total = (await db_all("SELECT COUNT(*) c FROM users"))[0]["c"]
+    asyncio.create_task(run_broadcast(bot, request["uid"], caption, media_path, media_kind))
+    return web.json_response({"ok": True, "total": total})
+
+
 def build_app(bot) -> web.Application:
-    app = web.Application(middlewares=[auth_mw], client_max_size=8 * 1024 * 1024)
+    app = web.Application(middlewares=[auth_mw], client_max_size=0)
     app["bot"] = bot
     app["bot_id"] = 0
     r = app.router
@@ -1064,6 +1216,10 @@ def build_app(bot) -> web.Application:
     r.add_get("/api/now", api_now)
     r.add_get("/api/overview", api_overview)
     r.add_get("/api/users", api_users)
+    r.add_get("/api/admins", api_admins_list)
+    r.add_post("/api/admins", api_admins_add)
+    r.add_delete("/api/admins/{uid}", api_admins_del)
+    r.add_post("/api/broadcast", api_broadcast)
     r.add_get("/api/channels", api_ch_list)
     r.add_post("/api/channels", api_ch_add)
     r.add_delete("/api/channels/{cid}", api_ch_del)
