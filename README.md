@@ -35,7 +35,7 @@ pip install -r requirements.txt
 | `OWNER_ID` | آیدی عددی مالک اصلی ربات |
 | `WEBAPP_URL` | آدرس HTTPS مینی‌اپ (الزامی برای نمایش پنل) |
 | `PORT` | پورت اجرای سرور مینی‌اپ (پیش‌فرض `8080`) |
-| `GFW_API_BASE` | آدرس وب‌سرویس (مثلاً `https://api.gfwdev.ir`) |
+| `GFW_API_BASE` | آدرس وب‌سرویس (آدرس وب‌سرویس API) |
 | `GFW_YT_KEY` | کلید API مربوط به سرویس |
 | `MAX_CONCURRENT` | حداکثر دانلود هم‌زمان (پیش‌فرض `15`) |
 | `CACHE_ENABLED` | فعال/غیرفعال‌سازی کش `file_id` (`1` یا `0`) |
