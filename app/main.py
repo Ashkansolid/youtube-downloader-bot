@@ -79,7 +79,7 @@ async def main():
     await bot.delete_webhook(drop_pending_updates=True)
     try:
         await get_http_client()
-        await dp.start_polling(bot)
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         await close_http_client()
         await runner.cleanup()
